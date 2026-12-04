@@ -1,0 +1,10 @@
+appId: com.apple.Preferences
+name: How to turn on Dark Mode on iPhone
+---
+- launchApp:
+    stopApp: true
+- waitForAnimationToEnd
+- tapOn: "Display & Brightness"
+- waitForAnimationToEnd
+- tapOn: "Dark"
+- waitForAnimationToEnd

@@ -1,68 +1,93 @@
-name: Record iPhone Simulator test
+name: Record batch
 
 on:
-  push:
   workflow_dispatch:
 
 jobs:
   record:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Maestro
+        shell: bash
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
       - name: Machine info
         shell: bash
         run: |
           mkdir -p out
-          {
-            sw_vers
-            uname -m
-            xcodebuild -version
-            system_profiler SPDisplaysDataType SPHardwareDataType
-            xcrun simctl list runtimes
-          } 2>&1 | tee out/info.txt
+          { sw_vers; xcodebuild -version; system_profiler SPDisplaysDataType; } 2>&1 | tee out/info.txt
 
-      - name: Pick newest iOS runtime and an iPhone
+      - name: Boot iPhone (newest iOS, iPhone NN Pro)
         shell: bash
         run: |
           RUNTIME=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.platform=="iOS" and .isAvailable==true)] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier')
-          echo "runtime: $RUNTIME"
           UDID=$(xcrun simctl list devices -j | jq -r --arg r "$RUNTIME" '[.devices[$r][] | select(.isAvailable==true and (.name | test("^iPhone [0-9]+ Pro$")))] | last | .udid')
-          if [ -z "$UDID" ] || [ "$UDID" = "null" ]; then
-            UDID=$(xcrun simctl list devices -j | jq -r --arg r "$RUNTIME" '[.devices[$r][] | select(.isAvailable==true and (.name | startswith("iPhone")))] | last | .udid')
-          fi
-          echo "udid: $UDID"
-          xcrun simctl list devices | grep "$UDID" | tee -a out/info.txt
+          echo "runtime $RUNTIME udid $UDID" | tee -a out/info.txt
           echo "UDID=$UDID" >> "$GITHUB_ENV"
-
-      - name: Boot simulator
-        shell: bash
-        run: |
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+          for app in com.apple.mobilecal com.apple.Maps com.apple.mobilesafari com.apple.Preferences; do
+            xcrun simctl privacy "$UDID" grant location "$app" || true
+          done
+          xcrun simctl listapps "$UDID" > out/apps.plist 2>&1 || true
           sleep 20
 
-      - name: Record 45 s with app changes
+      - name: Warm up Maestro (not recorded)
+        shell: bash
+        run: maestro test flows/00_warmup.yaml || true
+
+      - name: Record each tutorial clip
         shell: bash
         run: |
-          shot() { xcrun simctl io "$UDID" screenshot "out/$1.png" || true; }
-          xcrun simctl io "$UDID" recordVideo --codec h264 --force out/recording.mp4 &
-          REC=$!
-          sleep 4;  shot 01_home
-          xcrun simctl launch "$UDID" com.apple.Preferences; sleep 7; shot 02_settings
-          xcrun simctl ui "$UDID" appearance dark; sleep 5; shot 03_settings_dark
+          for f in flows/0[1-9]_*.yaml; do
+            n=$(basename "$f" .yaml)
+            xcrun simctl ui "$UDID" appearance light
+            xcrun simctl launch "$UDID" com.apple.springboard >/dev/null 2>&1 || true
+            sleep 3
+            xcrun simctl io "$UDID" recordVideo --codec h264 --force "out/$n.mp4" &
+            REC=$!
+            sleep 3
+            if maestro test --debug-output "out/debug_$n" "$f" > "out/$n.log" 2>&1; then echo "$n PASS" | tee -a out/results.txt; else echo "$n FAIL" | tee -a out/results.txt; fi
+            sleep 3
+            xcrun simctl io "$UDID" screenshot "out/${n}_end.png" || true
+            kill -INT "$REC"; wait "$REC" || true
+          done
           xcrun simctl ui "$UDID" appearance light
-          xcrun simctl openurl "$UDID" "https://www.wikipedia.org"; sleep 12; shot 04_safari
-          xcrun simctl launch "$UDID" com.apple.mobilecal; sleep 6; shot 05_calendar
-          xcrun simctl launch "$UDID" com.apple.Maps; sleep 8; shot 06_maps
-          kill -INT "$REC"
+
+      - name: Mac desktop test (record 30 s, switch to Dark Mode and back)
+        continue-on-error: true
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          to() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          screencapture -x out/mac_before.png 2>out/mac_err.txt || true
+          to 40 screencapture -v -V 30 -x out/mac_desktop.mov 2>>out/mac_err.txt &
+          REC=$!
+          sleep 3
+          open "x-apple.systempreferences:com.apple.Appearance-Settings.extension" || true
+          sleep 7
+          to 15 osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true' 2>>out/mac_err.txt || echo "osascript dark failed" >> out/mac_err.txt
+          sleep 7
+          screencapture -x out/mac_dark.png 2>>out/mac_err.txt || true
+          to 15 osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to false' 2>>out/mac_err.txt || true
           wait "$REC" || true
-          ls -la out
+          ls -la out >> out/mac_err.txt
 
       - name: Upload
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: iphone-sim-test
+          name: batch
           path: out/
-          retention-days: 14
+          retention-days: 3

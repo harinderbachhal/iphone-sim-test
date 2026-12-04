@@ -1,0 +1,12 @@
+appId: com.apple.Preferences
+name: How to make text bold on iPhone
+---
+- launchApp:
+    stopApp: true
+- waitForAnimationToEnd
+- tapOn: "Display & Brightness"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Bold Text"
+- tapOn: "Bold Text"
+- waitForAnimationToEnd

@@ -1,0 +1,16 @@
+appId: com.apple.Preferences
+name: How to change your iPhone name
+---
+- launchApp:
+    stopApp: true
+- waitForAnimationToEnd
+- tapOn: "General"
+- waitForAnimationToEnd
+- tapOn: "About"
+- waitForAnimationToEnd
+- tapOn: "Name"
+- waitForAnimationToEnd
+- eraseText
+- inputText: "Tech Pro iPhone"
+- pressKey: Enter
+- waitForAnimationToEnd

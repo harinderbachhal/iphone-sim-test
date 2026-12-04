@@ -1,0 +1,7 @@
+appId: com.apple.Preferences
+name: warm-up (not recorded) - installs the Maestro driver on the simulator
+---
+- launchApp:
+    stopApp: true
+- waitForAnimationToEnd
+- stopApp
