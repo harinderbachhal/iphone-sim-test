@@ -1,0 +1,68 @@
+name: Record iPhone Simulator test
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  record:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Machine info
+        shell: bash
+        run: |
+          mkdir -p out
+          {
+            sw_vers
+            uname -m
+            xcodebuild -version
+            system_profiler SPDisplaysDataType SPHardwareDataType
+            xcrun simctl list runtimes
+          } 2>&1 | tee out/info.txt
+
+      - name: Pick newest iOS runtime and an iPhone
+        shell: bash
+        run: |
+          RUNTIME=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.platform=="iOS" and .isAvailable==true)] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier')
+          echo "runtime: $RUNTIME"
+          UDID=$(xcrun simctl list devices -j | jq -r --arg r "$RUNTIME" '[.devices[$r][] | select(.isAvailable==true and (.name | test("^iPhone [0-9]+ Pro$")))] | last | .udid')
+          if [ -z "$UDID" ] || [ "$UDID" = "null" ]; then
+            UDID=$(xcrun simctl list devices -j | jq -r --arg r "$RUNTIME" '[.devices[$r][] | select(.isAvailable==true and (.name | startswith("iPhone")))] | last | .udid')
+          fi
+          echo "udid: $UDID"
+          xcrun simctl list devices | grep "$UDID" | tee -a out/info.txt
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+
+      - name: Boot simulator
+        shell: bash
+        run: |
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4 || true
+          sleep 20
+
+      - name: Record 45 s with app changes
+        shell: bash
+        run: |
+          shot() { xcrun simctl io "$UDID" screenshot "out/$1.png" || true; }
+          xcrun simctl io "$UDID" recordVideo --codec h264 --force out/recording.mp4 &
+          REC=$!
+          sleep 4;  shot 01_home
+          xcrun simctl launch "$UDID" com.apple.Preferences; sleep 7; shot 02_settings
+          xcrun simctl ui "$UDID" appearance dark; sleep 5; shot 03_settings_dark
+          xcrun simctl ui "$UDID" appearance light
+          xcrun simctl openurl "$UDID" "https://www.wikipedia.org"; sleep 12; shot 04_safari
+          xcrun simctl launch "$UDID" com.apple.mobilecal; sleep 6; shot 05_calendar
+          xcrun simctl launch "$UDID" com.apple.Maps; sleep 8; shot 06_maps
+          kill -INT "$REC"
+          wait "$REC" || true
+          ls -la out
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iphone-sim-test
+          path: out/
+          retention-days: 14
