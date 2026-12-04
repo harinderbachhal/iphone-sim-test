@@ -1,0 +1,48 @@
+name: Mac batch
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'macos-26-intel or macos-26 (Apple chip)'
+        default: 'macos-26-intel'
+
+jobs:
+  mac:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools (cliclick, displayplacer, pyobjc)
+        shell: bash
+        run: |
+          mkdir -p out/mac
+          { sw_vers; system_profiler SPDisplaysDataType; } > out/mac/info.txt 2>&1
+          brew install cliclick displayplacer > out/mac/brew.txt 2>&1 || echo "brew failed" >> out/mac/brew.txt
+          python3 -m venv "$HOME/axenv" && "$HOME/axenv/bin/pip" install -q pyobjc-core pyobjc-framework-Cocoa pyobjc-framework-ApplicationServices > out/mac/pip.txt 2>&1
+          "$HOME/axenv/bin/python" -c "import ApplicationServices, AppKit; print('pyobjc ok')" | tee -a out/mac/pip.txt
+
+      - name: Prepare screen
+        timeout-minutes: 6
+        shell: bash
+        run: bash mac/prepare.sh out; tail -5 out/mac/prepare.txt
+
+      - name: Record Mac tutorial clips
+        timeout-minutes: 25
+        shell: bash
+        run: bash mac/record_all.sh out
+
+      - name: Survey System Settings (topic bank)
+        continue-on-error: true
+        timeout-minutes: 15
+        shell: bash
+        run: bash mac/survey.sh out/mac_survey
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: out/
+          retention-days: 3

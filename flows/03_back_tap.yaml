@@ -1,0 +1,23 @@
+appId: com.apple.Preferences
+name: How to take a screenshot by tapping the back of your iPhone (Back Tap)
+---
+- launchApp:
+    stopApp: true
+- runFlow: common/clear_popups.yaml
+- waitForAnimationToEnd
+- tapOn: "Accessibility"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Touch"
+    direction: DOWN
+- tapOn: "Touch"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Back Tap"
+    direction: DOWN
+- tapOn: "Back Tap"
+- waitForAnimationToEnd
+- tapOn: "Double Tap"
+- waitForAnimationToEnd
+- tapOn: "Screenshot"
+- waitForAnimationToEnd

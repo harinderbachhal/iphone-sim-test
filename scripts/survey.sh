@@ -7,7 +7,7 @@ for page in "" "General" "Accessibility" "Privacy & Security" "Apps"; do
   tag=$(echo "${page:-top}" | tr -cd 'A-Za-z')
   {
     printf 'appId: com.apple.Preferences\n---\n- launchApp:\n    stopApp: true\n- runFlow: %s/flows/common/clear_popups.yaml\n- waitForAnimationToEnd\n' "$PWD"
-    [ -n "$page" ] && printf -- '- tapOn: "%s"\n- waitForAnimationToEnd\n' "$page"
+    [ -n "$page" ] && printf -- '- scrollUntilVisible:\n    element: "%s"\n    direction: DOWN\n- tapOn: "%s"\n- waitForAnimationToEnd\n' "$page" "$page"
   } > /tmp/open.yaml
   maestro test /tmp/open.yaml > "$OUT/${tag}_open.log" 2>&1 || { echo "$tag: could not open" >> "$OUT/survey.txt"; continue; }
   prev=""

@@ -9,5 +9,8 @@ name: How to make text bold on iPhone
 - waitForAnimationToEnd
 - tapOn: "Display & Text Size"
 - waitForAnimationToEnd
-- tapOn: "Bold Text"
+# test 1: tapping the words "Bold Text" did not flip it. The switch sits at the right end of the same row
+# (label measured at y 150-170 on iPhone 17 Pro, screen 402 pt wide) -> tap the switch itself.
+- tapOn:
+    point: "338,160"
 - waitForAnimationToEnd
