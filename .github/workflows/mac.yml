@@ -5,7 +5,7 @@ on:
     inputs:
       runner:
         description: 'macos-26-intel or macos-26 (Apple chip)'
-        default: 'macos-26-intel'
+        default: 'macos-26'
 
 jobs:
   mac:
