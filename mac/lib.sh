@@ -72,7 +72,13 @@ current_wallpaper() { osascript -e 'tell application "System Events" to get pict
 
 # put the Mac back to the same starting look before every clip (not recorded)
 mac_reset() {
-  osascript -e 'quit app "System Settings"' >/dev/null 2>&1; sleep 1
+  # run 4: a fresh System Settings window takes 60 s+ on the runner, so it is never quit: back to General, then hidden.
+  # The clip then "opens" it from the Dock, which un-hides it at once.
+  if pgrep -xq "System Settings"; then
+    open "x-apple.systempreferences:com.apple.systempreferences.GeneralSettings"; sleep 3
+    osascript -e 'with timeout of 8 seconds' -e 'tell application "System Events" to set visible of process "System Settings" to false' -e 'end timeout' >/dev/null 2>&1
+    sleep 1
+  fi
   osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to false' >/dev/null 2>&1
   local wp; wp=$(base_wallpaper)
   [ -n "$wp" ] && osascript -e "tell application \"System Events\" to tell every desktop to set picture to \"$wp\"" >/dev/null 2>&1

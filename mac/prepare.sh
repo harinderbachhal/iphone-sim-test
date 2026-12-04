@@ -61,9 +61,10 @@ ax press-any "Allow" && echo "a pop-up was still there: pressed Allow as last re
 
 # 5. first launch of System Settings is slow on the runner: open it once here (not filmed) so the clips start fast
 T=$(date +%s); open "x-apple.systempreferences:com.apple.Appearance-Settings.extension"
-echo "warm-up window: $("$PY" "$AXPY" wait-window "System Settings" 90) after $(( $(date +%s) - T )) s"
+echo "warm-up window: $("$PY" "$AXPY" wait-window "System Settings" 240) after $(( $(date +%s) - T )) s"
 screencapture -x "$OUT/mac/prep_1b_settings.png"
 ax dump "System Settings" "$OUT/mac/prep_settings_ax.txt"
+open_settings   # sizes + centres the window once; mac_reset then hides it
 
 mac_reset
 screencapture -x "$OUT/mac/prep_2_ready.png"

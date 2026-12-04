@@ -17,6 +17,7 @@ from AppKit import NSWorkspace
 from ApplicationServices import (AXIsProcessTrusted, AXUIElementCopyAttributeValue, AXUIElementCreateApplication,
                                  AXUIElementPerformAction)
 
+LOOSE = __import__("os").environ.get("AX_LOOSE") == "1"
 TEXT_ATTRS = ("AXTitle", "AXDescription", "AXValue", "AXLabel", "AXIdentifier", "AXHelp")
 CLICKABLE = ("AXButton", "AXRadioButton", "AXCheckBox", "AXPopUpButton", "AXMenuItem", "AXMenuButton", "AXCell",
              "AXRow", "AXImage", "AXSlider", "AXTextField", "AXLink", "AXStaticText")
@@ -45,7 +46,15 @@ def bbox(el):
 
 
 def norm(t):
-    return re.sub(r"\s+", " ", str(t).replace("’", "'").replace("‘", "'")).strip().lower()
+    t = str(t).replace("’", "'").replace("‘", "'").replace("‑", "-").replace(" ", " ")
+    return re.sub(r"\s+", " ", t).strip().lower()
+
+
+def windows(app):
+    """AXWindows can be empty for System Settings (run 4) while the window IS in AXChildren: use both."""
+    ws = list(attr(app, "AXWindows") or [])
+    ws += [c for c in (attr(app, "AXChildren") or []) if attr(c, "AXRole") == "AXWindow"]
+    return ws
 
 
 def texts(el):
@@ -89,7 +98,7 @@ def matches(root, text, role=None, limit=8000):
             score = 0
         elif any(t.startswith(want) for t in ts):
             score = 1
-        elif any(want in t for t in ts):
+        elif LOOSE and any(want in t for t in ts):   # run 4: "Dark" hit the wallpaper "Alaskan Jellies Dark"
             score = 2
         else:
             continue
@@ -100,7 +109,7 @@ def matches(root, text, role=None, limit=8000):
 
 
 def in_window(root, bb):
-    wins = attr(root, "AXWindows") or []
+    wins = windows(root)
     cx, cy = bb[0] + bb[2] / 2, bb[1] + bb[3] / 2
     for w in wins:
         wb = bbox(w)
@@ -154,7 +163,7 @@ def main():
         hit = 0
         for a in NSWorkspace.sharedWorkspace().runningApplications():
             app = AXUIElementCreateApplication(a.processIdentifier())
-            wins = attr(app, "AXWindows") or []   # only apps showing a window; small walk per window (test 2: full walks took minutes)
+            wins = windows(app)   # only apps showing a window; small walk per window (test 2: full walks took minutes)
             for w in wins:
               for t in args:
                 for m in matches(w, t, "AXButton", limit=400)[:1]:
@@ -168,7 +177,7 @@ def main():
         end = time.time() + float(args[1])
         while time.time() < end:
             try:
-                for w in attr(app_el(args[0]), "AXWindows") or []:
+                for w in windows(app_el(args[0])):
                     bb = bbox(w)
                     if bb and bb[2] > 200 and bb[3] > 200:
                         print(" ".join(str(int(v)) for v in bb))
