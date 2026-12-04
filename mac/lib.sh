@@ -98,6 +98,56 @@ press_code() {
 }
 type_text() { step "type '$1'"; osascript -e "with timeout of 8 seconds" -e "tell application \"System Events\" to keystroke \"$1\"" -e "end timeout" >/dev/null 2>&1; }
 
+# ---- FIX1 helpers (run 47440974884) ------------------------------------------------------------------------------
+# Run 47440974884: a plain key code with NO modifier (Left arrow 123, Return 36, Esc 53) sent by System Events did nothing on the
+# runner (05 slider never moved, 27/28 Return never pressed, 26 Esc never closed the window), while key code WITH Command/Shift
+# and `keystroke "text"` worked. cliclick posts a real HID key press, so plain keys go through it.
+# press_key DESCRIPTION NAME  (NAME = cliclick key name: return, esc, arrow-left, arrow-down, tab, end ...)
+press_key() {
+  local desc=$1 name=$2 code
+  step "press $desc"
+  if [ -n "$CLICLICK" ]; then "$CLICLICK" -w 80 "kp:$name" >/dev/null 2>&1 && return 0; fi
+  case "$name" in return) code=36;; esc) code=53;; arrow-left) code=123;; arrow-right) code=124;; arrow-down) code=125;; arrow-up) code=126;; tab) code=48;; end) code=119;; *) return 1;; esac
+  osascript -e "with timeout of 8 seconds" -e "tell application \"System Events\" to key code $code" -e "end timeout" >/dev/null 2>&1
+}
+
+# fq_bounds - "x y w h" of the Force Quit Applications window (on screen), empty if none. Owner is loginwindow, so match by size too.
+fq_bounds() {
+  "$PY" -c '
+try:
+    from Quartz import CGWindowListCopyWindowInfo, kCGWindowListOptionOnScreenOnly, kCGNullWindowID
+except Exception:
+    raise SystemExit(1)
+for w in CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly, kCGNullWindowID) or []:
+    b = w.get("kCGWindowBounds") or {}
+    o = w.get("kCGWindowOwnerName") or ""; n = w.get("kCGWindowName") or ""
+    if "Force Quit" in n or "Force Quit" in o or (o == "loginwindow" and 250 < b.get("Width", 0) < 700 and 200 < b.get("Height", 0) < 600 and w.get("kCGWindowLayer", 0) == 0):
+        print(int(b["X"]), int(b["Y"]), int(b["Width"]), int(b["Height"])); break
+' 2>/dev/null
+}
+force_quit_open() {
+  [ -n "$(fq_bounds)" ] && return 0
+  osascript -e 'tell application "System Events" to get name of every window of every process' 2>/dev/null | grep -q "Force Quit Applications"
+}
+# close the Force Quit window by clicking its red close button (it stayed open through clips 27/28 in run 47440974884)
+close_force_quit() {
+  local b x y; b=$(fq_bounds); [ -z "$b" ] && return 0
+  read -r x y _ <<<"$b"; step "click the red close button of Force Quit at $((x + 16)),$((y + 16))"
+  move_click "$((x + 16))" "$((y + 16))"; sleep 1
+}
+
+# scroll_pane [N] - mouse-wheel scroll down in the System Settings page (cliclick has no scroll); pointer is parked over the page first
+scroll_pane() {
+  [ -n "$CLICLICK" ] && "$CLICLICK" -e 200 m:1020,560 >/dev/null 2>&1
+  "$PY" -c '
+import sys, time
+from Quartz import CGEventCreateScrollWheelEvent, CGEventPost, kCGHIDEventTap, kCGScrollEventUnitLine
+for _ in range(int(sys.argv[1])):
+    CGEventPost(kCGHIDEventTap, CGEventCreateScrollWheelEvent(None, kCGScrollEventUnitLine, 1, -4)); time.sleep(0.15)
+' "${1:-5}" 2>/dev/null
+  sleep 1
+}
+
 # open_finder [FOLDER] - click Finder in the Dock like a person, then show FOLDER (default ~/Documents) in a normal window
 # (no AppleScript to "Finder": that would ask for Automation permission; `open` + System Events only need Accessibility)
 open_finder() {
@@ -139,7 +189,7 @@ reset_everything() {
   reset_set com.apple.dock show-recents bool 0 Dock          # baseline set by prepare.sh
   reset_set com.apple.dock orientation string bottom Dock
   # 12 Stage Manager
-  reset_set com.apple.WindowManager GloballyEnabled bool 0 Dock
+  reset_set com.apple.WindowManager GloballyEnabled bool 0 "Dock WindowManager"
   # 08 accent colour, 09/10 scroll bars, 16 24-hour clock, 13/14 sounds, 17 keyboard navigation
   reset_del -g AppleAccentColor ""; reset_del -g AppleHighlightColor ""
   reset_del -g AppleShowScrollBars ""; reset_del -g AppleScrollerPagingBehavior ""
@@ -154,6 +204,7 @@ reset_everything() {
   for p in $(echo "$RESET_RESTART" | tr ' ' '\n' | sort -u); do
     case "$p" in
       Dock) killall Dock 2>/dev/null; sleep 2;;
+      WindowManager) killall WindowManager 2>/dev/null; sleep 1;;
       Finder) killall Finder 2>/dev/null; sleep 3;;
     esac
   done
@@ -164,7 +215,8 @@ reset_everything() {
   rmdir "$HOME/Documents/My Folder" "$HOME/Documents/untitled folder" 2>/dev/null
   close_finder_windows
   pkill -x Calculator 2>/dev/null
-  osascript -e 'tell application "System Events" to key code 53' >/dev/null 2>&1   # Esc closes Spotlight / Force Quit / screenshot bar
+  close_force_quit
+  press_key "Escape" esc   # Esc closes Spotlight / screenshot bar (plain key via cliclick; System Events ignored it in run 47440974884)
 }
 
 # put the Mac back to the same starting look before every clip (not recorded)
