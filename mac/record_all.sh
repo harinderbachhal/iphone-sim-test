@@ -10,7 +10,7 @@ source "$REPO/mac/lib.sh"
 for f in "$REPO"/mac/flows/[0-9]*.sh; do
   CLIP=$(basename "$f" .sh)
   STEPS="$OUT/mac/$CLIP.steps.txt"; : > "$STEPS"
-  DUR=$(grep -m1 '^# DUR=' "$f" | cut -d= -f2); DUR=${DUR:-60}
+  DUR=$(grep -m1 '^# DUR=' "$f" | cut -d= -f2); DUR=${DUR:-60}; DUR=$(( DUR + 30 ))   # head-room; trimmed in the edit
   mac_reset
   screencapture -v -C -x -V "$DUR" "$OUT/mac/$CLIP.mov" > "$OUT/mac/$CLIP.rec.txt" 2>&1 &
   REC=$!

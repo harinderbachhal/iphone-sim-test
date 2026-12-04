@@ -24,7 +24,7 @@ jobs:
           "$HOME/axenv/bin/python" -c "import ApplicationServices, AppKit; print('pyobjc ok')" | tee -a out/mac/pip.txt
 
       - name: Prepare screen
-        timeout-minutes: 6
+        timeout-minutes: 9
         shell: bash
         run: bash mac/prepare.sh out; tail -5 out/mac/prepare.txt
 

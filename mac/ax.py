@@ -6,6 +6,7 @@
     ax.py near  APP TEXT ROLE                   -> the ROLE element on the same row as TEXT (e.g. a pop-up next to its label)
     ax.py press APP TEXT [--role R]             -> AXPress the match (no mouse; fallback only)
     ax.py press-any TEXT [TEXT...]              -> press a button with this title in ANY running app (pop-ups)
+    ax.py wait-window APP SECS                  -> wait until APP shows a real window, print its x y w h
     ax.py dump  APP [FILE]                      -> every element: role | text | x,y,w,h  (to write future scripts)
 APP = app name ("System Settings") or bundle id. Screen points, top-left origin (same as cliclick).
 """
@@ -162,6 +163,20 @@ def main():
                         print(f"pressed '{t}' in {a.localizedName()}")
                         hit += 1
         sys.exit(0 if hit else 1)
+    if cmd == "wait-window":
+        import time
+        end = time.time() + float(args[1])
+        while time.time() < end:
+            try:
+                for w in attr(app_el(args[0]), "AXWindows") or []:
+                    bb = bbox(w)
+                    if bb and bb[2] > 200 and bb[3] > 200:
+                        print(" ".join(str(int(v)) for v in bb))
+                        return
+            except SystemExit:
+                pass
+            time.sleep(0.5)
+        sys.exit(1)
     role = opt(args, "--role")
     index = int(opt(args, "--index", "0"))
     root = app_el(args[0])

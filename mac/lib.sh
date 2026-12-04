@@ -43,15 +43,24 @@ click_near() {
 
 screen_size() { "$PY" -c 'from AppKit import NSScreen; f=NSScreen.mainScreen().frame(); print(int(f.size.width), int(f.size.height))'; }
 
-# open System Settings, centred, as tall as the screen allows
+# open System Settings like a person (click its Dock icon), wait for the real window, centre it
+# (run 3: `open -a` started the app with NO window, and osascript on the missing window hung 2 minutes)
 open_settings() {
-  open -a "System Settings"; sleep 4
-  osascript -e 'tell application "System Settings" to activate' >/dev/null 2>&1
+  local pos cx cy
+  if pos=$(ax find Dock "System Settings" --role AXDockItem 2>>"$STEPS"); then
+    read -r cx cy _ <<<"$pos"; step "click System Settings in the Dock at $cx,$cy"; move_click "$cx" "$cy"
+  else
+    step "no Dock icon found -> open"; open -b com.apple.systempreferences
+  fi
+  if ! ax wait-window "$SS" 20 >/dev/null; then
+    step "no window yet -> open settings URL"; open "x-apple.systempreferences:"
+    ax wait-window "$SS" 25 >/dev/null || { step "NO System Settings window"; return 1; }
+  fi
   local sw sh; read -r sw sh <<<"$(screen_size)"
   local wh=$(( sh - 140 )); [ "$wh" -gt 900 ] && wh=900
-  osascript -e "tell application \"System Events\" to tell process \"System Settings\" to set size of window 1 to {820, $wh}" >/dev/null 2>&1
-  osascript -e "tell application \"System Events\" to tell process \"System Settings\" to set position of window 1 to {$(( (sw - 820) / 2 )), 70}" >/dev/null 2>&1
-  sleep 1; step "System Settings open (screen ${sw}x${sh})"
+  osascript -e "with timeout of 8 seconds" -e "tell application \"System Events\" to tell process \"System Settings\" to set size of window 1 to {820, $wh}" -e "end timeout" >/dev/null 2>&1
+  osascript -e "with timeout of 8 seconds" -e "tell application \"System Events\" to tell process \"System Settings\" to set position of window 1 to {$(( (sw - 820) / 2 )), 70}" -e "end timeout" >/dev/null 2>&1
+  sleep 1; step "System Settings window: $(ax wait-window "$SS" 3) (screen ${sw}x${sh})"
 }
 
 dismiss_popups() {
