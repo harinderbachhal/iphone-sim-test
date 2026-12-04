@@ -11,9 +11,9 @@ name: How to make text bigger on iPhone
 - waitForAnimationToEnd
 - tapOn: "Larger Text"
 - waitForAnimationToEnd
-# text-size slider at y 750-814 (iPhone 17 Pro, measured run 2): drag right to make text bigger
+# text-size slider at y 750-814 of 874 pt (= 89%): drag right. Maestro needs both numbers as % (mixing % and points = "Parsing Failed", run 47390390120)
 - swipe:
-    start: "50%,782"
-    end: "80%,782"
+    start: "50%, 89%"
+    end: "80%, 89%"
     duration: 1500
 - waitForAnimationToEnd
