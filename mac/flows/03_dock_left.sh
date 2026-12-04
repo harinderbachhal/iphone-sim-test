@@ -2,9 +2,10 @@
 # DUR=50
 open_settings
 click_text "$SS" "Desktop & Dock" || open "x-apple.systempreferences:com.apple.Desktop-Settings.extension"
-sleep 3
+sleep 4
 ax dump "$SS" "$OUT/mac/${CLIP}_ax.txt" 2>/dev/null
-click_near "$SS" "Position on screen" AXPopUpButton || click_text "$SS" "Position on screen" AXPopUpButton
+# macOS 26: label "Dock position on screen", pop-up shows "Bottom" with identifier "position" (run 5 dump)
+click_text "$SS" "position" AXPopUpButton || click_near "$SS" "Dock position on screen" AXPopUpButton
 sleep 1.5
 click_text "$SS" "Left" AXMenuItem
 sleep 4
