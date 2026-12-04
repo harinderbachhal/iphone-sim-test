@@ -9,7 +9,7 @@ CLICLICK=$(command -v cliclick || true)
 STEPS=${STEPS:-/dev/null}
 T0=${T0:-$(date +%s)}
 
-ax() { "$PY" "$AXPY" "$@"; }
+ax() { perl -e 'alarm shift; exec @ARGV' 40 "$PY" "$AXPY" "$@"; }   # never hang a clip
 step() { echo "$(( $(date +%s) - T0 ))s $*" >> "$STEPS"; }
 result() { echo "$CLIP $*" | tee -a "$RESULTS"; }
 

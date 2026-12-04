@@ -55,7 +55,7 @@ defaults write com.apple.dock show-recents -bool false
 killall Finder Dock 2>/dev/null; sleep 3
 
 # 4. the GitHub agent's "find devices on local networks" pop-up (seen on screen in test 1): press Don't Allow, retry a while
-for i in 1 2 3 4 5 6; do dismiss_popups; sleep 5; done
+for i in 1 2 3; do dismiss_popups; sleep 3; done
 screencapture -x "$OUT/mac/prep_1_after_popups.png"
 ax press-any "Allow" && echo "a pop-up was still there: pressed Allow as last resort"
 

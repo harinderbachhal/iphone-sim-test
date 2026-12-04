@@ -74,9 +74,9 @@ def walk(root, limit=8000):
             stack.extend((k, d + 1) for k in reversed(list(kids)))
 
 
-def matches(root, text, role=None):
+def matches(root, text, role=None, limit=8000):
     want, out = norm(text), []
-    for el, _ in walk(root):
+    for el, _ in walk(root, limit):
         bb = bbox(el)
         if not bb or bb[2] < 2 or bb[3] < 2:
             continue
@@ -152,9 +152,11 @@ def main():
     if cmd == "press-any":
         hit = 0
         for a in NSWorkspace.sharedWorkspace().runningApplications():
-            root = AXUIElementCreateApplication(a.processIdentifier())
-            for t in args:
-                for m in matches(root, t, "AXButton")[:1]:
+            app = AXUIElementCreateApplication(a.processIdentifier())
+            wins = attr(app, "AXWindows") or []   # only apps showing a window; small walk per window (test 2: full walks took minutes)
+            for w in wins:
+              for t in args:
+                for m in matches(w, t, "AXButton", limit=400)[:1]:
                     if m[0] == 0:
                         AXUIElementPerformAction(m[3], "AXPress")
                         print(f"pressed '{t}' in {a.localizedName()}")
