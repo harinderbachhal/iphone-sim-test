@@ -9,10 +9,10 @@ mac_reset
 open_settings
 ax dump "$SS" "$OUT/00_start_ax.txt"
 screencapture -x "$OUT/00_start.png"
-PAGES=("Wi-Fi" "Bluetooth" "Network" "Battery" "Energy" "General" "Accessibility" "Appearance" "Apple Intelligence & Siri" "Siri"
-  "Control Center" "Desktop & Dock" "Displays" "Spotlight" "Wallpaper" "Notifications" "Sound" "Focus" "Screen Time"
-  "Lock Screen" "Privacy & Security" "Login Password" "Touch ID & Password" "Users & Groups" "Internet Accounts" "Passwords"
-  "Game Center" "Wallet & Apple Pay" "Keyboard" "Mouse" "Trackpad" "Printers & Scanners" "Screen Saver")
+PAGES=("Wi-Fi" "Bluetooth" "Network" "Energy" "General" "Accessibility" "Appearance" "Siri"
+  "Menu Bar" "Desktop & Dock" "Displays" "Spotlight" "Wallpaper" "Notifications" "Sound" "Focus" "Screen Time"
+  "Lock Screen" "Privacy & Security" "Login Password" "Users & Groups" "Internet Accounts"
+  "Game Center" "Wallet & Apple Pay" "Keyboard" "Mouse" "iCloud")
 GENERAL=("About" "Software Update" "Storage" "AirDrop & Handoff" "AutoFill & Passwords" "Date & Time" "Language & Region"
   "Login Items & Extensions" "Sharing" "Startup Disk" "Time Machine" "Device Management" "Transfer or Reset")
 i=0
