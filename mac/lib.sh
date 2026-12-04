@@ -70,6 +70,103 @@ dismiss_popups() {
 base_wallpaper() { ls /System/Library/Desktop\ Pictures/*.heic 2>/dev/null | head -1; }
 current_wallpaper() { osascript -e 'tell application "System Events" to get picture of current desktop' 2>/dev/null; }
 
+
+# ---- batch-1 helpers (flows 04+) -------------------------------------------------------------------------------
+rest_pointer() { [ -n "$CLICLICK" ] && "$CLICLICK" -e 250 m:1500,620; }   # run 7: a pointer resting on a control pops a tooltip
+
+# wait_for TEXT [SECS] - wait until TEXT is on screen in System Settings (panes draw late on the runner)
+wait_for() { local i n=$(( ${2:-30} / 3 )); for i in $(seq 1 "$n"); do ax find "$SS" "$1" >/dev/null 2>&1 && return 0; sleep 3; done; return 1; }
+
+# settings_page PAGE PROBE - click the sidebar page, wait for a control called PROBE; if the pane stays stale, go via General once
+settings_page() {
+  click_text "$SS" "$1" || return 1
+  wait_for "$2" 30 && return 0
+  step "page '$1' did not draw -> re-open via General"
+  click_text "$SS" "General"; sleep 3; click_text "$SS" "$1"
+  wait_for "$2" 45
+}
+
+# switch_state LABEL - 1 / 0 of the switch on the row of LABEL (read from the real control)
+switch_state() { ax val "$SS" "$1" AXCheckBox 2>/dev/null; }
+
+# press_code DESCRIPTION KEYCODE [command|shift|option|control ...] - a real key press (System Events)
+press_code() {
+  local desc=$1 code=$2 mods="" m; shift 2
+  for m in "$@"; do mods="$mods${mods:+, }$m down"; done
+  step "press $desc"
+  osascript -e "with timeout of 8 seconds" -e "tell application \"System Events\" to key code $code${mods:+ using {$mods}}" -e "end timeout" >/dev/null 2>&1
+}
+type_text() { step "type '$1'"; osascript -e "with timeout of 8 seconds" -e "tell application \"System Events\" to keystroke \"$1\"" -e "end timeout" >/dev/null 2>&1; }
+
+# open_finder [FOLDER] - click Finder in the Dock like a person, then show FOLDER (default ~/Documents) in a normal window
+# (no AppleScript to "Finder": that would ask for Automation permission; `open` + System Events only need Accessibility)
+open_finder() {
+  local folder=${1:-$HOME/Documents} pos cx cy
+  if pos=$(ax find Dock "Finder" --role AXDockItem 2>>"$STEPS"); then
+    read -r cx cy _ <<<"$pos"; step "click Finder in the Dock at $cx,$cy"; move_click "$cx" "$cy"
+  else
+    step "no Finder Dock icon -> open"; open -a Finder
+  fi
+  sleep 3
+  mkdir -p "$folder"; open "$folder"; sleep 3
+  osascript -e 'with timeout of 10 seconds' -e 'tell application "System Events" to tell process "Finder"' \
+    -e 'set size of window 1 to {1080, 660}' -e 'set position of window 1 to {420, 160}' -e 'end tell' -e 'end timeout' >/dev/null 2>&1
+  sleep 2
+}
+close_finder_windows() {
+  osascript -e 'with timeout of 10 seconds' -e 'tell application "System Events" to tell process "Finder"' \
+    -e 'repeat while (count of windows) > 0' -e 'click (button 1 of window 1)' -e 'delay 0.5' -e 'end repeat' -e 'end tell' -e 'end timeout' >/dev/null 2>&1
+}
+
+# reset_pref DOMAIN KEY WANT PROC - WANT = value that means "clean" (key absent counts as WANT=absent); deletes/writes only on a difference
+RESET_RESTART=""
+reset_del() {   # reset_del DOMAIN KEY PROC : remove the key if it exists, restart PROC later
+  if defaults read "$1" "$2" >/dev/null 2>&1; then defaults delete "$1" "$2" 2>/dev/null; RESET_RESTART="$RESET_RESTART $3"; fi
+}
+reset_set() {   # reset_set DOMAIN KEY TYPE VALUE PROC : write VALUE if the key reads differently
+  local cur; cur=$(defaults read "$1" "$2" 2>/dev/null || echo absent)
+  case "$cur" in "$4") return;; true) [ "$4" = 1 ] && return;; false) [ "$4" = 0 ] && return;; esac
+  defaults write "$1" "$2" "-$3" "$4"; RESET_RESTART="$RESET_RESTART $5"
+}
+
+# every setting any flow changes goes back here (table in DONE_MAC_FLOWS_B1.md)
+reset_everything() {
+  RESET_RESTART=""
+  # Dock (04 autohide, 05 size, 06 launch animation, 07 recents, 11 position)
+  reset_del com.apple.dock autohide Dock
+  reset_del com.apple.dock tilesize Dock
+  reset_del com.apple.dock launchanim Dock
+  reset_set com.apple.dock show-recents bool 0 Dock          # baseline set by prepare.sh
+  reset_set com.apple.dock orientation string bottom Dock
+  # 12 Stage Manager
+  reset_set com.apple.WindowManager GloballyEnabled bool 0 Dock
+  # 08 accent colour, 09/10 scroll bars, 16 24-hour clock, 13/14 sounds, 17 keyboard navigation
+  reset_del -g AppleAccentColor ""; reset_del -g AppleHighlightColor ""
+  reset_del -g AppleShowScrollBars ""; reset_del -g AppleScrollerPagingBehavior ""
+  reset_del -g AppleICUForce24HourTime ""
+  reset_del com.apple.systemsound com.apple.sound.uiaudio.enabled ""
+  reset_set -g com.apple.sound.beep.feedback int 0 ""
+  reset_del -g AppleKeyboardUIMode ""
+  # 20/21/22 Finder hidden files, path bar, status bar
+  reset_del com.apple.finder AppleShowAllFiles Finder
+  reset_del com.apple.finder ShowPathbar Finder
+  reset_del com.apple.finder ShowStatusBar Finder
+  for p in $(echo "$RESET_RESTART" | tr ' ' '\n' | sort -u); do
+    case "$p" in
+      Dock) killall Dock 2>/dev/null; sleep 2;;
+      Finder) killall Finder 2>/dev/null; sleep 3;;
+    esac
+  done
+  # 15 mute
+  osascript -e 'set volume without output muted' >/dev/null 2>&1
+  # 23/24/25 screenshots + recordings, 27 new folder, 26/28 windows and apps left open
+  rm -f "$HOME"/Desktop/Screenshot*.png "$HOME"/Desktop/Screen\ Recording*.mov 2>/dev/null
+  rmdir "$HOME/Documents/My Folder" "$HOME/Documents/untitled folder" 2>/dev/null
+  close_finder_windows
+  pkill -x Calculator 2>/dev/null
+  osascript -e 'tell application "System Events" to key code 53' >/dev/null 2>&1   # Esc closes Spotlight / Force Quit / screenshot bar
+}
+
 # put the Mac back to the same starting look before every clip (not recorded)
 mac_reset() {
   # run 4: a fresh System Settings window takes 60 s+ on the runner, so it is never quit: back to General, then hidden.
@@ -85,6 +182,7 @@ mac_reset() {
   if [ "$(defaults read com.apple.dock orientation 2>/dev/null)" != "bottom" ]; then
     defaults write com.apple.dock orientation bottom; killall Dock; sleep 2
   fi
+  reset_everything
   dismiss_popups
   local sw sh; read -r sw sh <<<"$(screen_size)"
   [ -n "$CLICLICK" ] && "$CLICLICK" "m:$(( sw / 2 )),$(( sh / 2 ))"

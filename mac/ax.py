@@ -4,6 +4,7 @@
     ax.py trusted                               -> prints True/False (is this process allowed to read the screen?)
     ax.py find  APP TEXT [--role R] [--index N] -> prints "cx cy x y w h" of the best match (exit 1 if none)
     ax.py near  APP TEXT ROLE                   -> the ROLE element on the same row as TEXT (e.g. a pop-up next to its label)
+    ax.py val   APP TEXT ROLE                   -> AXValue (0/1 for switches) of the ROLE element on the row of TEXT
     ax.py press APP TEXT [--role R]             -> AXPress the match (no mouse; fallback only)
     ax.py press-any TEXT [TEXT...]              -> press a button with this title in ANY running app (pop-ups)
     ax.py wait-window APP SECS                  -> wait until APP shows a real window, print its x y w h
@@ -201,7 +202,7 @@ def main():
         else:
             print(txt)
         return
-    if cmd == "near":
+    if cmd in ("near", "val"):
         label = matches(root, args[1])
         if not label:
             sys.exit(1)
@@ -219,6 +220,10 @@ def main():
                 best = (dy, bb, el)
         if not best:
             sys.exit(1)
+        if cmd == "val":
+            v = attr(best[2], "AXValue")
+            print(v if v is not None else "")
+            return
         show((0, 0, best[1], best[2], args[2], ["near " + args[1]]))
         return
     ms = matches(root, args[1], role)

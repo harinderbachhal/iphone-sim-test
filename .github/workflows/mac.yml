@@ -6,11 +6,17 @@ on:
       runner:
         description: 'macos-26-intel or macos-26 (Apple chip)'
         default: 'macos-26'
+      only:
+        description: 'flow numbers to film, e.g. "04 05 12" (empty = all)'
+        default: ''
+      survey:
+        description: 'also survey System Settings pages after the clips (true/false)'
+        default: 'false'
 
 jobs:
   mac:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
 
@@ -29,11 +35,14 @@ jobs:
         run: bash mac/prepare.sh out; tail -5 out/mac/prepare.txt
 
       - name: Record Mac tutorial clips
-        timeout-minutes: 25
+        timeout-minutes: 110
         shell: bash
+        env:
+          ONLY: ${{ inputs.only }}
         run: bash mac/record_all.sh out
 
       - name: Survey System Settings (topic bank)
+        if: ${{ inputs.survey == 'true' }}
         continue-on-error: true
         timeout-minutes: 15
         shell: bash

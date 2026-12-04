@@ -19,7 +19,7 @@ i=0
 for p in "${PAGES[@]}"; do
   i=$((i + 1)); f=$(printf "%02d_%s" "$i" "${p//[^A-Za-z0-9]/_}")
   if click_text "$SS" "$p"; then
-    sleep 2; screencapture -x "$OUT/$f.png"; ax dump "$SS" "$OUT/${f}_ax.txt"; echo "OPEN $p" >> "$OUT/pages.txt"
+    sleep 6; screencapture -x "$OUT/$f.png"; ax dump "$SS" "$OUT/${f}_ax.txt"; echo "OPEN $p" >> "$OUT/pages.txt"
     if [ "$p" = "General" ]; then
       for g in "${GENERAL[@]}"; do
         if click_text "$SS" "$g"; then
