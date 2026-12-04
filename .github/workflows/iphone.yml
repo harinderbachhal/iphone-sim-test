@@ -10,6 +10,8 @@ on:
 jobs:
   record:
     runs-on: ${{ inputs.runner }}
+    env:
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -46,7 +48,7 @@ jobs:
 
       - name: Warm up Maestro (not recorded)
         shell: bash
-        run: maestro test flows/00_warmup.yaml || true
+        run: for i in 1 2 3; do maestro test flows/00_warmup.yaml && break; echo "warm-up try $i failed"; done
 
       - name: Record each tutorial clip
         shell: bash
@@ -59,7 +61,12 @@ jobs:
             xcrun simctl io "$UDID" recordVideo --codec h264 --force "out/$n.mp4" &
             REC=$!
             sleep 3
-            if maestro test --debug-output "out/debug_$n" "$f" > "out/$n.log" 2>&1; then echo "$n PASS" | tee -a out/results.txt; else echo "$n FAIL" | tee -a out/results.txt; fi
+            ok=FAIL
+            for t in 1 2; do
+              if maestro test --debug-output "out/debug_$n" "$f" > "out/$n.log" 2>&1; then ok=PASS; break; fi
+              grep -q "driver not ready" "out/$n.log" || break   # retry only when the Maestro driver was slow
+            done
+            echo "$n $ok" | tee -a out/results.txt
             sleep 3
             xcrun simctl io "$UDID" screenshot "out/${n}_end.png" || true
             maestro hierarchy > "out/${n}_hier.json" 2>/dev/null || true

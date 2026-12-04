@@ -11,3 +11,9 @@ name: How to make text bigger on iPhone
 - waitForAnimationToEnd
 - tapOn: "Larger Text"
 - waitForAnimationToEnd
+# text-size slider at y 750-814 (iPhone 17 Pro, measured run 2): drag right to make text bigger
+- swipe:
+    start: "50%,782"
+    end: "80%,782"
+    duration: 1500
+- waitForAnimationToEnd

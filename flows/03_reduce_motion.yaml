@@ -1,0 +1,15 @@
+appId: com.apple.Preferences
+name: How to turn on Reduce Motion on iPhone
+---
+- launchApp:
+    stopApp: true
+- runFlow: common/clear_popups.yaml
+- waitForAnimationToEnd
+- tapOn: "Accessibility"
+- waitForAnimationToEnd
+- tapOn: "Motion"
+- waitForAnimationToEnd
+- tapOn:
+    text: "[01]"
+    rightOf: "Reduce Motion"
+- waitForAnimationToEnd
