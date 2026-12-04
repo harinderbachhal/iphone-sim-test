@@ -1,0 +1,8 @@
+appId: com.apple.Preferences
+---
+- tapOn:
+    text: "Don.t Allow"
+    optional: true
+- tapOn:
+    text: "Not Now"
+    optional: true

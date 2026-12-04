@@ -3,6 +3,7 @@ name: How to change your iPhone name
 ---
 - launchApp:
     stopApp: true
+- runFlow: common/clear_popups.yaml
 - waitForAnimationToEnd
 - tapOn: "General"
 - waitForAnimationToEnd

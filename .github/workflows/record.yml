@@ -41,9 +41,6 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
-          for app in com.apple.mobilecal com.apple.Maps com.apple.mobilesafari com.apple.Preferences; do
-            xcrun simctl privacy "$UDID" grant location "$app" || true
-          done
           xcrun simctl listapps "$UDID" > out/apps.plist 2>&1 || true
           sleep 20
 
@@ -69,23 +66,35 @@ jobs:
           done
           xcrun simctl ui "$UDID" appearance light
 
+      - name: Survey Settings pages (screenshots for the topic bank)
+        continue-on-error: true
+        timeout-minutes: 40
+        shell: bash
+        run: bash scripts/survey.sh "$UDID" out/survey
+
       - name: Mac desktop test (record 30 s, switch to Dark Mode and back)
         continue-on-error: true
         timeout-minutes: 5
         shell: bash
         run: |
           to() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-          screencapture -x out/mac_before.png 2>out/mac_err.txt || true
-          to 40 screencapture -v -V 30 -x out/mac_desktop.mov 2>>out/mac_err.txt &
-          REC=$!
+          WP=$(ls /System/Library/Desktop\ Pictures/*.heic 2>/dev/null | head -1)
+          echo "wallpaper: $WP" >> out/mac_err.txt
+          [ -n "$WP" ] && to 15 osascript -e "tell application \"System Events\" to tell every desktop to set picture to \"$WP\"" 2>>out/mac_err.txt
+          screencapture -x out/mac_before.png 2>>out/mac_err.txt || true
+          ( to 45 screencapture -v -V 25 -x out/mac_desktop.mov >>out/mac_err.txt 2>&1; echo "screencapture video exit $?" >> out/mac_err.txt ) &
+          mkdir -p out/mac_frames; ( for i in $(seq -w 1 50); do screencapture -x -t jpg "out/mac_frames/f_$i.jpg" 2>/dev/null; sleep 0.4; done ) &
           sleep 3
+          open -a "System Settings" || true
+          sleep 5
           open "x-apple.systempreferences:com.apple.Appearance-Settings.extension" || true
-          sleep 7
+          to 10 osascript -e 'tell application "System Settings" to activate' 2>>out/mac_err.txt || true
+          sleep 6
           to 15 osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true' 2>>out/mac_err.txt || echo "osascript dark failed" >> out/mac_err.txt
-          sleep 7
+          sleep 6
           screencapture -x out/mac_dark.png 2>>out/mac_err.txt || true
           to 15 osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to false' 2>>out/mac_err.txt || true
-          wait "$REC" || true
+          wait || true
           ls -la out >> out/mac_err.txt
 
       - name: Upload
@@ -95,3 +104,4 @@ jobs:
           name: batch
           path: out/
           retention-days: 3
+          include-hidden-files: true

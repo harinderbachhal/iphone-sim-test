@@ -1,0 +1,13 @@
+appId: com.apple.Preferences
+name: How to make text bigger on iPhone
+---
+- launchApp:
+    stopApp: true
+- runFlow: common/clear_popups.yaml
+- waitForAnimationToEnd
+- tapOn: "Accessibility"
+- waitForAnimationToEnd
+- tapOn: "Display & Text Size"
+- waitForAnimationToEnd
+- tapOn: "Larger Text"
+- waitForAnimationToEnd
